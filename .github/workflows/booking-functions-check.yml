@@ -1,0 +1,38 @@
+name: Booking functions checks
+
+on:
+  pull_request:
+    paths:
+      - "functions/**"
+      - "firebase.json"
+      - "package.json"
+      - "scripts/smoke-booking.mjs"
+      - ".github/workflows/booking-functions-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - "firebase.json"
+      - "package.json"
+      - "scripts/smoke-booking.mjs"
+      - ".github/workflows/booking-functions-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: booking-functions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci --prefix functions
+      - run: npm test

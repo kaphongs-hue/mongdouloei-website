@@ -1,4 +1,5 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import {logger} from "firebase-functions";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import generatePayload from "promptpay-qr";
 import * as QRCode from "qrcode";
@@ -34,7 +35,10 @@ export const generatePromptPayQR = onCall(
 
     const payment = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      if (!snap.exists) throw new HttpsError("not-found", "ไม่พบข้อมูลการจองนี้");
+      if (!snap.exists) {
+        logger.error("PromptPay QR booking was not found", {bookingId});
+        throw new HttpsError("not-found", "ไม่พบข้อมูลการจองนี้");
+      }
       const booking = snap.data()!;
       if (booking.status !== WAITING_DEPOSIT) {
         throw new HttpsError("failed-precondition", "การจองนี้ไม่ได้อยู่ในสถานะรอมัดจำ");
@@ -102,7 +106,13 @@ export const generatePromptPayQR = onCall(
 
     const amount = payment.satang / 100;
     const payload = generatePayload(PROMPTPAY_ID, { amount });
-    const qrDataUrl = await QRCode.toDataURL(payload, { width: 480, margin: 1 });
+    let qrDataUrl: string;
+    try {
+      qrDataUrl = await QRCode.toDataURL(payload, { width: 480, margin: 1 });
+    } catch (error) {
+      logger.error("PromptPay QR image generation failed", {bookingId, error});
+      throw new HttpsError("internal", "ไม่สามารถสร้าง QR ได้ กรุณาลองใหม่อีกครั้ง");
+    }
     return {
       qrDataUrl,
       amount,

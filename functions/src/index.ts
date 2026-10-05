@@ -7,3 +7,4 @@ export { paynoiWebhook } from "./paynoiWebhook";
 export { createPublicBooking } from "./createPublicBooking";
 export { checkRoomAvailability } from "./checkRoomAvailability";
 export { getPublicReviews } from "./getPublicReviews";
+export { expireReservations } from "./expireReservations";

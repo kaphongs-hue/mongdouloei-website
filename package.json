@@ -1,0 +1,9 @@
+{
+  "name": "mongdouloei-website",
+  "private": true,
+  "scripts": {
+    "test": "npm --prefix functions test",
+    "smoke:booking": "node scripts/smoke-booking.mjs",
+    "deploy:booking": "npm test && firebase deploy --only \"functions:createPublicBooking,functions:checkRoomAvailability,functions:generatePromptPayQR,functions:getPublicPaymentStatus,functions:paynoiWebhook,functions:expireReservations\" --project booking-f90a4 --non-interactive && npm run smoke:booking"
+  }
+}
