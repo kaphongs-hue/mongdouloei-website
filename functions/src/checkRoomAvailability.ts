@@ -1,11 +1,11 @@
 import {onCall, HttpsError} from "firebase-functions/v2/https";
-import {getFirestore} from "firebase-admin/firestore";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {getApps, initializeApp} from "firebase-admin/app";
 import {loadPromotions} from "./promotionPricing";
+import {CANCELLED, isExpiredWaitingBooking} from "./reservationPolicy";
 
 if (getApps().length === 0) initializeApp();
 const db = getFirestore();
-const CANCELLED = "ยกเลิกแล้ว";
 
 interface Input {
   checkInDate: string;
@@ -38,9 +38,15 @@ export const checkRoomAvailability = onCall(
     }));
     const occupied = new Set<string>();
     const reservedGuests = new Map<string, number>();
+    const nowMs = Date.now();
+    const expiredBookings: FirebaseFirestore.QueryDocumentSnapshot[] = [];
 
     bookingSnap.docs.forEach((doc) => {
       const booking = doc.data();
+      if (isExpiredWaitingBooking(booking, nowMs)) {
+        expiredBookings.push(doc);
+        return;
+      }
       const roomName = booking.roomName as string | undefined;
       const start = dateOnly(booking.checkIn);
       const end = dateOnly(booking.checkOut);
@@ -56,6 +62,28 @@ export const checkRoomAvailability = onCall(
     reservedGuests.forEach((count, roomName) => {
       if (count >= (rooms.get(roomName)?.capacity ?? 1)) occupied.add(roomName);
     });
+    if (expiredBookings.length) {
+      const batch = db.batch();
+      expiredBookings.slice(0, 200).forEach((booking) => {
+        batch.update(booking.ref, {
+          status: CANCELLED,
+          cancelReason: "หมดเวลาชำระมัดจำ",
+          reservationExpiredAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        batch.set(db.collection("auditLogs").doc(`reservation-expired-${booking.id}`), {
+          bookingId: booking.id,
+          bookingCode: booking.get("bookingCode") ?? null,
+          action: "status_changed",
+          statusText: CANCELLED,
+          note: "ยกเลิกอัตโนมัติเมื่อหมดเวลาชำระมัดจำ",
+          actorUid: "system",
+          actorName: "ระบบตรวจห้องว่าง",
+          at: FieldValue.serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
     return {
       occupiedRoomNames: Array.from(occupied),
       promotions: promotions.map((promo) => ({

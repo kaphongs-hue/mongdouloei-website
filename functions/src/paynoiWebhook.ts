@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { onRequest } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import {isExpiredWaitingBooking, WAITING_DEPOSIT} from "./reservationPolicy";
 
 // Paynoi ใช้ api_key เป็น HMAC secret สำหรับ LINE Connect webhook
 const paynoiApiKey = defineSecret("PAYNOI_API_KEY");
@@ -173,8 +174,12 @@ export const paynoiWebhook = onRequest(
       db.collection("bookings").where("paymentUniqueAmount", "==", amountSatang / 100).limit(10).get(),
     ]);
     const pendingById = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+    const nowMs = Date.now();
     for (const doc of [...newMatches.docs, ...legacyMatches.docs]) {
-      if (doc.get("status") === "รอมัดจำ") pendingById.set(doc.id, doc);
+      const booking = doc.data();
+      if (doc.get("status") === WAITING_DEPOSIT && !isExpiredWaitingBooking(booking, nowMs)) {
+        pendingById.set(doc.id, doc);
+      }
     }
     const matches = [...pendingById.values()];
     if (matches.length !== 1) {
@@ -196,7 +201,7 @@ export const paynoiWebhook = onRequest(
       if (!snap.exists) return "stale";
       const storedSatang = snap.get("paymentAmountSatang");
       const storedLegacyAmount = snap.get("paymentUniqueAmount");
-      if (snap.get("status") !== "รอมัดจำ" ||
+      if (snap.get("status") !== WAITING_DEPOSIT || isExpiredWaitingBooking(snap.data()!) ||
           (storedSatang !== amountSatang && storedLegacyAmount !== amountSatang / 100)) return "stale";
       const booking = snap.data()!;
       tx.update(bookingRef, { status: "มัดจำแล้ว", paidDeposit: amountSatang / 100,

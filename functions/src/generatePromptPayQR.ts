@@ -2,9 +2,15 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import generatePayload from "promptpay-qr";
 import * as QRCode from "qrcode";
+import {
+  CANCELLED,
+  isExpiredWaitingBooking,
+  reservationExpiresAtMs,
+  RESERVATION_TTL_MS,
+  WAITING_DEPOSIT,
+} from "./reservationPolicy";
 
 const PROMPTPAY_ID = process.env.PROMPTPAY_ID || "0813689478";
-const PAYMENT_TTL_MS = 30 * 60 * 1000;
 
 function hash(value: string): number {
   let result = 0;
@@ -26,13 +32,37 @@ export const generatePromptPayQR = onCall(
     const db = getFirestore();
     const ref = db.collection("bookings").doc(bookingId);
 
-    const satang = await db.runTransaction(async (tx) => {
+    const payment = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw new HttpsError("not-found", "ไม่พบข้อมูลการจองนี้");
       const booking = snap.data()!;
-      if (booking.status !== "รอมัดจำ") {
+      if (booking.status !== WAITING_DEPOSIT) {
         throw new HttpsError("failed-precondition", "การจองนี้ไม่ได้อยู่ในสถานะรอมัดจำ");
       }
+      const nowMs = Date.now();
+      if (isExpiredWaitingBooking(booking, nowMs)) {
+        if (Number.isSafeInteger(booking.paymentAmountSatang)) {
+          tx.delete(db.collection("paymentAmountClaims").doc(String(booking.paymentAmountSatang)));
+        }
+        tx.update(ref, {
+          status: CANCELLED,
+          cancelReason: "หมดเวลาชำระมัดจำ",
+          reservationExpiredAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        tx.set(db.collection("auditLogs").doc(`reservation-expired-${bookingId}`), {
+          bookingId,
+          bookingCode: booking.bookingCode ?? null,
+          action: "status_changed",
+          statusText: CANCELLED,
+          note: "ยกเลิกอัตโนมัติเมื่อหมดเวลาชำระมัดจำ",
+          actorUid: "system",
+          actorName: "ระบบสร้าง QR",
+          at: FieldValue.serverTimestamp(),
+        });
+        return { expired: true as const };
+      }
+      const expiresAtMs = reservationExpiresAtMs(booking) ?? nowMs + RESERVATION_TTL_MS;
       const deposit = Number(booking.expectedDeposit);
       if (!Number.isFinite(deposit) || deposit <= 0) {
         throw new HttpsError("failed-precondition", "ยอดมัดจำไม่ถูกต้อง");
@@ -40,7 +70,7 @@ export const generatePromptPayQR = onCall(
       const base = Math.floor(Math.round(deposit * 100) / 100) * 100;
       if (Number.isSafeInteger(booking.paymentAmountSatang) &&
           Math.floor(booking.paymentAmountSatang / 100) * 100 === base) {
-        return booking.paymentAmountSatang as number;
+        return { expired: false as const, satang: booking.paymentAmountSatang as number, expiresAtMs };
       }
 
       const start = hash(bookingId) % 99;
@@ -50,25 +80,34 @@ export const generatePromptPayQR = onCall(
         const claim = await tx.get(claimRef);
         if (!claim.exists) {
           tx.create(claimRef, { bookingId, amountSatang: candidate,
-            expiresAt: new Date(Date.now() + PAYMENT_TTL_MS), createdAt: FieldValue.serverTimestamp() });
+            expiresAt: new Date(expiresAtMs), createdAt: FieldValue.serverTimestamp() });
           tx.update(ref, {
             paymentAmountSatang: candidate,
             paymentUniqueAmount: candidate / 100,
             paymentMethod: "promptpay_qr",
             paymentQrGeneratedAt: FieldValue.serverTimestamp(),
-            paymentExpiresAt: new Date(Date.now() + PAYMENT_TTL_MS),
+            reservationExpiresAt: new Date(expiresAtMs),
+            paymentExpiresAt: new Date(expiresAtMs),
             updatedAt: FieldValue.serverTimestamp(),
           });
-          return candidate;
+          return { expired: false as const, satang: candidate, expiresAtMs };
         }
       }
       throw new HttpsError("resource-exhausted", "ยอดชำระซ้ำกันมากเกินไป กรุณาติดต่อที่พัก");
     });
 
-    const amount = satang / 100;
+    if (payment.expired) {
+      throw new HttpsError("failed-precondition", "หมดเวลาชำระเงิน กรุณาทำรายการจองใหม่อีกครั้ง");
+    }
+
+    const amount = payment.satang / 100;
     const payload = generatePayload(PROMPTPAY_ID, { amount });
     const qrDataUrl = await QRCode.toDataURL(payload, { width: 480, margin: 1 });
-    return { qrDataUrl, amount, expiresInSeconds: PAYMENT_TTL_MS / 1000 };
+    return {
+      qrDataUrl,
+      amount,
+      expiresInSeconds: Math.max(1, Math.ceil((payment.expiresAtMs - Date.now()) / 1000)),
+    };
   }
 );
 
@@ -77,12 +116,43 @@ export const getPublicPaymentStatus = onCall(
   { region: "asia-southeast1" },
   async (request) => {
     const bookingId = bookingIdOf(request.data?.bookingId);
-    const snap = await getFirestore().collection("bookings").doc(bookingId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "ไม่พบข้อมูลการจองนี้");
-    const confirmed = snap.get("status") === "มัดจำแล้ว";
-    if (!confirmed) return { confirmed: false };
+    const db = getFirestore();
+    const ref = db.collection("bookings").doc(bookingId);
+    const state = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new HttpsError("not-found", "ไม่พบข้อมูลการจองนี้");
+      const booking = snap.data()!;
+      if (booking.status === "มัดจำแล้ว") return { confirmed: true as const, booking };
+      if (booking.status === CANCELLED && booking.cancelReason === "หมดเวลาชำระมัดจำ") {
+        return { confirmed: false as const, expired: true as const };
+      }
+      if (isExpiredWaitingBooking(booking)) {
+        if (Number.isSafeInteger(booking.paymentAmountSatang)) {
+          tx.delete(db.collection("paymentAmountClaims").doc(String(booking.paymentAmountSatang)));
+        }
+        tx.update(ref, {
+          status: CANCELLED,
+          cancelReason: "หมดเวลาชำระมัดจำ",
+          reservationExpiredAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        tx.set(db.collection("auditLogs").doc(`reservation-expired-${bookingId}`), {
+          bookingId,
+          bookingCode: booking.bookingCode ?? null,
+          action: "status_changed",
+          statusText: CANCELLED,
+          note: "ยกเลิกอัตโนมัติเมื่อหมดเวลาชำระมัดจำ",
+          actorUid: "system",
+          actorName: "ระบบตรวจสถานะการชำระเงิน",
+          at: FieldValue.serverTimestamp(),
+        });
+        return { confirmed: false as const, expired: true as const };
+      }
+      return { confirmed: false as const, expired: false as const };
+    });
+    if (!state.confirmed) return state;
 
-    const booking = snap.data()!;
+    const booking = state.booking;
     const dateText = (value: unknown): string | null => {
       if (typeof value === "string") return value.slice(0, 10);
       if (value && typeof (value as { toDate?: unknown }).toDate === "function") {

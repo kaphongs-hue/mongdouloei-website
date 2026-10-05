@@ -2,11 +2,15 @@ import {onCall, HttpsError} from "firebase-functions/v2/https";
 import {getFirestore, FieldValue} from "firebase-admin/firestore";
 import {getApps, initializeApp} from "firebase-admin/app";
 import {loadPromotions, quoteStay} from "./promotionPricing";
+import {
+  CANCELLED,
+  isExpiredWaitingBooking,
+  RESERVATION_TTL_MS,
+  WAITING_DEPOSIT,
+} from "./reservationPolicy";
 
 if (getApps().length === 0) initializeApp();
 const db = getFirestore();
-const WAITING_DEPOSIT = "รอมัดจำ";
-const CANCELLED = "ยกเลิกแล้ว";
 
 interface Input {
   roomId: string;
@@ -112,6 +116,7 @@ export const createPublicBooking = onCall(
     const total = roomTotal + extraGuestTotal;
     const expectedDeposit = Math.round(total * 0.5);
     const now = new Date();
+    const reservationExpiresAt = new Date(now.getTime() + RESERVATION_TTL_MS);
     const code = bookingCode(now);
     const bookingRef = db.collection("bookings").doc();
 
@@ -120,6 +125,25 @@ export const createPublicBooking = onCall(
       const overlapping = existing.docs.filter((doc) => {
         const value = doc.data();
         if (value.status === CANCELLED) return false;
+        if (isExpiredWaitingBooking(value, now.getTime())) {
+          tx.update(doc.ref, {
+            status: CANCELLED,
+            cancelReason: "หมดเวลาชำระมัดจำ",
+            reservationExpiredAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          tx.set(db.collection("auditLogs").doc(`reservation-expired-${doc.id}`), {
+            bookingId: doc.id,
+            bookingCode: value.bookingCode ?? null,
+            action: "status_changed",
+            statusText: CANCELLED,
+            note: "ยกเลิกอัตโนมัติเมื่อหมดเวลาชำระมัดจำ",
+            actorUid: "system",
+            actorName: "ระบบจองเว็บไซต์",
+            at: FieldValue.serverTimestamp(),
+          });
+          return false;
+        }
         const start = extractDateOnly(value.checkIn);
         const end = extractDateOnly(value.checkOut);
         return Boolean(start && end && start < data.checkOutDate && end > data.checkInDate);
@@ -160,6 +184,7 @@ export const createPublicBooking = onCall(
         paidDeposit: 0,
         balance: total,
         status: WAITING_DEPOSIT,
+        reservationExpiresAt,
         note: data.note?.trim() ?? "",
         bookingSource: "website",
         createdAt: nowIso,
@@ -185,6 +210,7 @@ export const createPublicBooking = onCall(
       nights,
       total,
       expectedDeposit,
+      expiresInSeconds: RESERVATION_TTL_MS / 1000,
       checkInDate: data.checkInDate,
       checkOutDate: data.checkOutDate,
     };
