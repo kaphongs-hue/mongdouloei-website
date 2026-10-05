@@ -15,10 +15,10 @@ vm.runInContext(quoteSource + '\nglobalThis.quote = stayQuote;', context);
 test('October calendar rates and long-weekend room scope', () => {
   for (const [date, base, premium] of [
     ['2026-10-01',1390,1390], ['2026-10-02',1590,1590], ['2026-10-03',1790,1790],
-    ['2026-10-04',1390,1390], ['2026-10-10',1790,1790], ['2026-10-11',1390,1890],
+    ['2026-10-04',1790,1790], ['2026-10-10',1790,1790], ['2026-10-11',1790,1890],
     ['2026-10-12',1390,1890], ['2026-10-13',1790,1890], ['2026-10-14',1390,1390],
     ['2026-10-16',1590,1590], ['2026-10-22',1390,1390], ['2026-10-23',1790,1890],
-    ['2026-10-24',1790,1890], ['2026-10-25',1390,1890], ['2026-10-26',1390,1390],
+    ['2026-10-18',1790,1790], ['2026-10-24',1790,1890], ['2026-10-25',1790,1890], ['2026-10-26',1390,1390],
     ['2026-10-31',1790,1790],
   ]) {
     assert.equal(octoberNightRate(regular,'per_room',date),base,date);
@@ -42,7 +42,7 @@ test('October 11–13 premium applies per occupied night and excludes checkout',
     assert.equal(quoteStay([],id,1800,'per_room','2026-10-10','2026-10-11',2).roomTotal,1790);
     assert.equal(quoteStay([],id,1800,'per_room','2026-10-13','2026-10-15',2).roomTotal,3280);
   }
-  assert.equal(quoteStay([],regular,1500,'per_room','2026-10-11','2026-10-14',2).roomTotal,4570);
+  assert.equal(quoteStay([],regular,1500,'per_room','2026-10-11','2026-10-14',2).roomTotal,4970);
 });
 test('Extra guests, mixed-month stays and deposit totals', () => {
   const q=quoteStay([],special,1800,'per_room','2026-10-23','2026-10-26',3);

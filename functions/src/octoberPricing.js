@@ -16,7 +16,7 @@ export function octoberNightRate(roomId, pricingMode, date) {
     (date >= "2026-10-23" && date <= "2026-10-25");
   if (longWeekend && LONG_WEEKEND_ROOM_IDS.includes(roomId)) return 1890;
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  if (weekday === 6 || date === "2026-10-13" || date === "2026-10-23") return 1790;
+  if (weekday === 0 || weekday === 6 || date === "2026-10-13" || date === "2026-10-23") return 1790;
   return weekday === 5 ? 1590 : 1390;
 }
 
