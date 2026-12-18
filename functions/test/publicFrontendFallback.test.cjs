@@ -40,3 +40,12 @@ test('monthly calendar does not treat absent or past availability as vacant',()=
  assert.equal(ctx.dayState('2026-12-20',[{id:'a'},{id:'c'}]).cls,'mixed');
  assert.equal(ctx.dayState('2026-12-20',[{id:'b'},{id:'c'}]).cls,'unknown');
 });
+
+test('mountain mist design preserves accessible, distinct status styles',()=>{
+ const css=read('mountain-mist.css'),booking=read('booking.html'),index=read('index.html');
+ assert.match(booking,/mountain-mist\.css\?v=24/);
+ assert.match(css,/\.day-cell\.available/);assert.match(css,/\.day-cell\.unavailable/);assert.match(css,/\.day-cell\.unknown/);
+ assert.match(css,/Sarabun/);assert.match(css,/Prompt/);
+ assert.match(index,/e\.origin!==location\.origin/);assert.match(index,/e\.source!==f\.contentWindow/);
+ assert.match(booking,/summary-totals/);
+});

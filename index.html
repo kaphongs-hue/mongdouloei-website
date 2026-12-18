@@ -25,7 +25,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&amp;family=Trirong:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&amp;family=Sarabun:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 
   <script type="application/ld+json" id="lodgingSchema">
   {
@@ -116,7 +116,11 @@
     @media(max-width:860px){.nav-links{display:none;position:absolute;top:72px;left:0;right:0;padding:18px 20px 24px;background:var(--cream);border-bottom:1px solid var(--line);flex-direction:column;align-items:stretch}.nav-links.open{display:flex}.menu-btn{display:block}.rooms-grid,.info-grid{grid-template-columns:1fr}.review-grid{grid-template-columns:1fr}.contact-box{grid-template-columns:1fr}.contact-actions{justify-content:flex-start}}
     @media(max-width:640px){.wrap{width:min(calc(100% - 28px),var(--wrap))}.section{padding:70px 0}.hero{min-height:720px}.hero-content{padding-top:74px}.hero-actions .btn{width:100%}.stats{margin-top:-38px}.stat-grid{grid-template-columns:1fr}.stat{padding:15px}.stat+.stat{border-left:0;border-top:1px solid var(--line)}.feature-grid{grid-template-columns:1fr}.rooms-grid{grid-template-columns:1fr}.room-top{display:block}.price{text-align:left;margin-top:8px}.room-actions .btn{flex:1}.review-summary{align-items:flex-start;flex-wrap:wrap}.review-summary-action{width:100%;margin-left:0}.times{grid-template-columns:1fr}.contact-actions .btn{width:100%}.foot{display:block}.mobile-booking{display:flex}.lightbox{padding:64px 12px 80px}.lb-prev{left:8px}.lb-next{right:8px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
-  </style>
+  
+/* V2.4: typography and visual continuity with the calendar. */
+:root{--cream:#f3f8f8;--cream-2:#e3eff0;--white:#fffefd;--line:#d0e1e2;--forest-950:#103d37;--forest-900:#164d44;--forest-800:#1e6456;--forest-700:#287b6a;--gold:#e4b970;--gold-700:#94601c;--gold-100:#f8e6c4;--muted:#526970}
+body{font-family:'Sarabun',Tahoma,sans-serif;font-size:17px;line-height:1.7}h1,h2,h3,.brand,.stat strong,.review-score strong{font-family:'Prompt','Sarabun',Tahoma,sans-serif;font-weight:600;letter-spacing:0}h1{font-size:clamp(2.35rem,5.5vw,4.7rem)}h2{font-size:clamp(1.8rem,3.5vw,3rem)}.nav{background:rgba(244,249,249,.96)}.eyebrow{letter-spacing:.08em}.room-card{border-color:#d1e2e3;box-shadow:0 12px 35px #184c4410}.room-body h3{color:#174f43}.btn.primary{background:linear-gradient(135deg,#f3d397,#e1b367)}.section.alt{background:linear-gradient(180deg,#fffdf9,#e8f2f3)}#availability{background:linear-gradient(140deg,#dceef2,#f9f4e9);padding-top:64px;padding-bottom:64px}#catalogNotice{font-size:14px;padding:10px 14px;background:#e8f4f4;border-left:4px solid #4b9996;border-radius:9px;color:#315c62}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
@@ -240,7 +244,7 @@
       <noscript><p>เปิด JavaScript เพื่อดูรูปห้องพัก ราคา และวันว่างล่าสุด หรือโทร <a href="tel:+66813689478">081-368-9478</a> เพื่อสอบถามและจองกับที่พักโดยตรง</p></noscript>
     </div></section>
 
-    <section class="section" id="availability"><div class="wrap"><div class="eyebrow">ROOM AVAILABILITY</div><h2>ปฏิทินห้องว่าง</h2><p>ตรวจสอบปฏิทินเบื้องต้น สีเทาหมายถึงยังยืนยันวันว่างไม่ได้ กรุณาติดต่อที่พักโดยตรง ไม่มีแบบฟอร์มจองหรือชำระเงินออนไลน์บนเว็บไซต์</p><iframe title="ปฏิทินห้องว่าง มองดูเลยโฮมสเตย์" src="booking.html?embed=calendar&amp;v=23" loading="lazy" style="display:block;width:100%;height:850px;border:1px solid #e4dcc9;border-radius:12px;background:#f6f1e6"></iframe><p><a class="btn primary" href="booking.html">เปิดปฏิทินและแกลอรี</a> <a class="btn light" href="https://m.me/Hitakland" target="_blank" rel="noopener noreferrer">ติดต่อที่พัก</a></p></div></section>
+    <section class="section" id="availability"><div class="wrap"><div class="eyebrow">ROOM AVAILABILITY</div><h2>ปฏิทินห้องว่าง</h2><p>ตรวจสอบปฏิทินเบื้องต้น สีเทาหมายถึงยังยืนยันวันว่างไม่ได้ กรุณาติดต่อที่พักโดยตรง ไม่มีแบบฟอร์มจองหรือชำระเงินออนไลน์บนเว็บไซต์</p><iframe id="availabilityFrame" title="ปฏิทินห้องว่าง มองดูเลยโฮมสเตย์" src="booking.html?embed=calendar&amp;v=24" loading="lazy" style="display:block;width:100%;height:1000px;border:1px solid #c4dcdf;border-radius:22px;background:#f1f8f8"></iframe><p><a class="btn primary" href="booking.html">เปิดปฏิทินและแกลอรี</a> <a class="btn light" href="https://m.me/Hitakland" target="_blank" rel="noopener noreferrer">ติดต่อที่พัก</a></p></div></section>
     <section class="section" id="reviews"><div class="wrap">
       <div class="section-head reveal"><div class="eyebrow">เสียงจากผู้เข้าพัก</div><h2>ประสบการณ์จริงจากลูกค้า</h2><p>รีวิวที่เผยแพร่ผ่านระบบของที่พัก พร้อมลิงก์กลับไปยังแหล่งที่มาเมื่อมีข้อมูล</p></div>
       <div class="review-summary reveal" id="reviewSummary" hidden>
@@ -413,5 +417,5 @@
     document.querySelector('#year').textContent=new Date().getFullYear();renderRooms(FALLBACK_ROOMS);setText('#catalogNotice',FALLBACK_NOTICE);observeReveals();loadData();
   </script>
 
-</body>
+<script>window.addEventListener('message',function(e){var f=document.getElementById('availabilityFrame');if(!f||e.origin!==location.origin||e.source!==f.contentWindow||e.data?.type!=='mongdoo-calendar-height')return;var h=e.data.height;if(Number.isFinite(h)&&h>=240&&h<=4000)f.style.height=Math.ceil(h)+'px'});</script></body>
 </html>

@@ -13,3 +13,6 @@ Replaced the horizontally scrolling 31-column table with a seven-column calendar
 
 ## V2.3
 Read-only Firebase console inspection located room photos under different image field names (imageUrls/galleryImageUrls). Restored 57 object-specific gallery URLs for the four missing houses; retained seven local Mok photos. The public fallback is a dated catalog snapshot, not a live calendar. New CI verifies image HTTP responses without printing full URLs. Old excluded Thoe images remain excluded. No Firebase security, booking or payment changes.
+
+## V2.4
+Refined homepage and calendar typography to Prompt/Sarabun, a mountain-mist palette with emerald and warm gold, strong availability contrast, larger mobile date labels, daily counts and same-origin iframe height adjustment. Existing gallery and callable are unchanged. No Firebase deployment is performed by this release.
