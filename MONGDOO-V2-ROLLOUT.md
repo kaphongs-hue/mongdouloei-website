@@ -23,3 +23,8 @@ Draft only. Do not merge or deploy until the checks below are complete.
 - GitHub Actions run 50230298151: 26/26 tests passed, TypeScript compilation succeeded. Dependency audit warnings remain unresolved.
 - Added mocked end-to-end callable checks (no production credentials or customer data), and independent gallery fallback when the monthly availability read fails. These are not Firebase emulator or live-project tests.
 - Next required step: run the read-only preflight from an authorized Google Cloud Shell with this branch checked out. Do not use a blanket Firebase deploy. Production publication remains blocked until hosting, staff app dependencies, calendar parity, and dependency advisories have been reviewed.
+
+## Latest verified checks
+- GitHub Actions run 50230901260, commit 6abd208: all 31 tests passed (including five mocked callable integration checks). This is not a live Firebase test.
+- Added a separate read-only release diagnostics job to retrieve public DNS/HTTP hosting clues and audit production dependencies. High/critical audit findings must be addressed before release. No automatic dependency upgrades, secrets, or deployment commands are added.
+- Firebase preflight still requires the owner's authenticated shell or a supported Firebase connection; neither CI nor a successful mock test proves production data parity.
