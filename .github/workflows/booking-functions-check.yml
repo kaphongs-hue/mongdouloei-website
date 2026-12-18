@@ -7,6 +7,8 @@ on:
       - "firebase.json"
       - "package.json"
       - "scripts/smoke-booking.mjs"
+      - "scripts/check-public-gallery.mjs"
+      - "public-room-fallback.js"
       - ".github/workflows/booking-functions-check.yml"
   push:
     branches: [main]
@@ -15,6 +17,8 @@ on:
       - "firebase.json"
       - "package.json"
       - "scripts/smoke-booking.mjs"
+      - "scripts/check-public-gallery.mjs"
+      - "public-room-fallback.js"
       - ".github/workflows/booking-functions-check.yml"
 
 permissions:
@@ -36,3 +40,15 @@ jobs:
           cache-dependency-path: functions/package-lock.json
       - run: npm ci --prefix functions
       - run: npm test
+
+  public-gallery:
+    name: Verify public gallery image links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/check-public-gallery.mjs

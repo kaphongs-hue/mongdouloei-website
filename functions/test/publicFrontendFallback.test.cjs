@@ -5,11 +5,12 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.join(__dirname,'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-test('public fallback uses only verified local photos and has no availability data',()=>{
+test('public fallback has mapped room photos and no availability data',()=>{
  const src=read('public-room-fallback.js');
  const ctx={};vm.runInNewContext(src.replace(/export const /g,'var '),ctx);
  assert.equal(ctx.FALLBACK_ROOMS.length,5);
- for(const r of ctx.FALLBACK_ROOMS){assert.equal(r.active,undefined);assert.equal(r.price,undefined);assert.equal(r.availability,undefined);for(const p of r.galleryImageUrls||[])assert.ok(fs.existsSync(path.join(root,p)));}
+ for(const r of ctx.FALLBACK_ROOMS){assert.equal(r.active,undefined);assert.equal(r.price,undefined);assert.equal(r.availability,undefined);assert.ok(r.galleryImageUrls.length>=5);assert.equal(r.coverImageUrl,r.galleryImageUrls[0]);for(const p of r.galleryImageUrls){if(p.startsWith('https://')){const u=new URL(p);assert.equal(u.hostname,'firebasestorage.googleapis.com');const object=decodeURIComponent(u.pathname.split('/o/')[1]);assert.ok(object.startsWith('rooms/'+r.id+'/')||(r.name==='บ้านสุดทางรัก'&&object.startsWith('rooms/baan-sud-tang-rak/')));assert.equal(u.searchParams.get('alt'),'media');assert.ok(u.searchParams.get('token'));}else assert.ok(fs.existsSync(path.join(root,p)));}}
+ assert.equal(ctx.FALLBACK_ROOMS.reduce((n,r)=>n+r.galleryImageUrls.length,0),64);
 });
 test('published public pages are read-only and render fallback before fetching data',()=>{
  const booking=read('booking.html'),index=read('index.html');

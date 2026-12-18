@@ -10,3 +10,6 @@ This is a deliberately partial public frontend release, independent of the draft
 
 ## V2.2
 Replaced the horizontally scrolling 31-column table with a seven-column calendar, month controls, room filter, selected-date room summaries and explicit unknown states. The home page embeds the revised calendar. Gallery continues to use only verified room images; known local images supplement live results for the matching room ID. No new verified photos for the other four rooms were present in the repo or the corresponding Drive folders. Live Firebase integration remains pending.
+
+## V2.3
+Read-only Firebase console inspection located room photos under different image field names (imageUrls/galleryImageUrls). Restored 57 object-specific gallery URLs for the four missing houses; retained seven local Mok photos. The public fallback is a dated catalog snapshot, not a live calendar. New CI verifies image HTTP responses without printing full URLs. Old excluded Thoe images remain excluded. No Firebase security, booking or payment changes.
