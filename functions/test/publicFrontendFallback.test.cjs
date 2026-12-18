@@ -18,9 +18,24 @@ test('published public pages are read-only and render fallback before fetching d
  assert.match(booking,/renderGallery\(\);renderCalendar\(\);load\(\)/);
  assert.match(index,/renderRooms\(FALLBACK_ROOMS\)/);
  assert.match(index,/booking\.html\?embed=calendar/);
+ assert.match(booking,/id="roomFilter"/);
+ assert.match(booking,/grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
+ assert.doesNotMatch(booking,/<table\b/);
  assert.doesNotMatch(index,/getDocs\(query\(collection\(db,'rooms'\)/);
  for(const html of [booking,index]){
   const script=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import\s+\{[^}]*\}\s+from\s+['"][^'"]+['"];?\s*$/gm,'');
   new vm.Script(script);
  }
+});
+
+test('monthly calendar does not treat absent or past availability as vacant',()=>{
+ const html=read('booking.html');
+ const body=html.slice(html.indexOf('function stateFor('),html.indexOf('function renderSummary()'));
+ const ctx={availability:{a:{'2026-12-20':'available'},b:{'2026-12-20':'unavailable'}},todayKey:'2026-12-18'};
+ vm.runInNewContext(body,ctx);
+ assert.equal(ctx.stateFor({id:'a'},'2026-12-17'),'unknown');
+ assert.equal(ctx.dayState('2026-12-19',[{id:'a'},{id:'b'}]).cls,'unknown');
+ assert.equal(ctx.dayState('2026-12-20',[{id:'a'},{id:'b'}]).label,'1 ว่าง');
+ assert.equal(ctx.dayState('2026-12-20',[{id:'a'},{id:'c'}]).cls,'mixed');
+ assert.equal(ctx.dayState('2026-12-20',[{id:'b'},{id:'c'}]).cls,'unknown');
 });
