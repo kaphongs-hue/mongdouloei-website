@@ -14,7 +14,7 @@ function dateOnly(v:unknown):string|null {
   const d=new Date(s+'T00:00:00Z');
   return Number.isFinite(d.valueOf())&&dayKey(d)===s?s:null;
 }
-export function computeAvailability(rooms:Room[],bookings:Booking[],days:string[],today:string) {
+export function computeAvailability(rooms:Room[],bookings:Booking[],days:string[],today:string,hasUnverifiedReservations=false) {
   const result:Record<string,Record<string,'available'|'unavailable'|'unknown'>>=Object.create(null);
   for(const room of rooms){
     const values:Record<string,'available'|'unavailable'|'unknown'>=Object.create(null);result[room.id]=values;
@@ -30,6 +30,8 @@ export function computeAvailability(rooms:Room[],bookings:Booking[],days:string[
         values[d]=overlaps.reduce((sum,b)=>sum+Number(b.guests),0)>=room.capacity?'unavailable':'available';
       }else values[d]=overlaps.length?'unavailable':'available';
     }
+    // Until other reservation sources are mapped, never advertise a potentially false vacancy.
+    if(hasUnverifiedReservations){for(const d of days){if(values[d]==='available')values[d]='unknown';}}
   }
   return result;
 }

@@ -14,16 +14,21 @@ function publicImage(v:unknown):string {
 }
 // Share a bounded, read-only snapshot between requests on this instance for 30 seconds.
 // maxInstances and caching are not hard quotas; verify billing/read volume before rollout.
-let bookingCache:{bookings:Booking[];at:number}|undefined;
-let pending:Promise<{bookings:Booking[];at:number}>|undefined;
+let bookingCache:{bookings:Booking[];at:number;hasUnverifiedReservations:boolean}|undefined;
+let pending:Promise<{bookings:Booking[];at:number;hasUnverifiedReservations:boolean}>|undefined;
 async function bookingSnapshot(){
   if(bookingCache&&Date.now()-bookingCache.at<30000)return bookingCache;
   if(!pending)pending=(async()=>{
-    // Match the existing booking availability source, but fetch only required fields.
-    const snap=await db.collection('bookings').where('status','!=','ยกเลิกแล้ว').select('roomName','checkIn','checkOut','guests','status').limit(5001).get();
+    // Include records with missing status, rather than silently omitting them.
+    // Presence-only probes do not retrieve lock or pending booking fields.
+    const [snap,locks,pendingBookings]=await Promise.all([
+      db.collection('bookings').select('roomName','checkIn','checkOut','guests','status').limit(5001).get(),
+      db.collection('bookingLocks').select().limit(1).get(),
+      db.collection('pendingBookings').select().limit(1).get(),
+    ]);
     if(snap.size>5000)throw new HttpsError('resource-exhausted','ข้อมูลการจองเกินขอบเขต กรุณาติดต่อที่พัก');
     const bookings:Booking[]=snap.docs.map(doc=>{const b=doc.data();return {roomName:b.roomName,checkIn:b.checkIn,checkOut:b.checkOut,guests:b.guests,status:b.status};});
-    return bookingCache={bookings,at:Date.now()};
+    return bookingCache={bookings,at:Date.now(),hasUnverifiedReservations:!locks.empty||!pendingBookings.empty};
   })().finally(()=>{pending=undefined;});
   return pending;
 }
@@ -45,12 +50,14 @@ export const getPublicRoomCalendar=onCall({region:'asia-southeast1',maxInstances
   }).filter(r=>r.name).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,'th'));
   let availability:ReturnType<typeof computeAvailability>|Record<string,never>={};
   let updatedAt=Date.now();
+  let availabilityLimited=false;
   if(days.length){
     const snapshot=await bookingSnapshot();
     // A waiting booking remains occupied until cancelled by existing staff/expiry logic.
     // No writes, transactions, expiry or audit-log changes happen in this endpoint.
-    availability=computeAvailability(rooms,snapshot.bookings,days,today);
+    availabilityLimited=snapshot.hasUnverifiedReservations;
+    availability=computeAvailability(rooms,snapshot.bookings,days,today,availabilityLimited);
     updatedAt=snapshot.at;
   }
-  return {month:month??null,rooms,availability,updatedAt:new Date(updatedAt).toISOString()};
+  return {month:month??null,rooms,availability,updatedAt:new Date(updatedAt).toISOString(),availabilityLimited};
 });

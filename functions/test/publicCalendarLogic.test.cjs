@@ -14,3 +14,6 @@ test('duplicate names unknown',()=>assert.equal(check([room,{...room,id:'b'}],[]
 test('leap month',()=>assert.equal(monthDays('2028-02').length,29));
 test('missing room name unknown',()=>assert.equal(check([room],[{...booking,roomName:null}])[days[0]],'unknown'));
 test('invalid guest count unknown',()=>assert.equal(check([{...room,pricingMode:'per_guest'}],[{...booking,guests:'2'}])[days[0]],'unknown'));
+
+test('unverified reservation sources suppress vacancies but preserve confirmed occupied nights',()=>{const v=computeAvailability([room],[booking],days,'2026-12-18',true).a;assert.equal(v[days[0]],'unavailable');assert.equal(v[days[2]],'unknown');});
+test('unverified reservation sources cannot produce a green day in an empty booking calendar',()=>{const v=computeAvailability([room],[],days,'2026-12-18',true).a;assert.ok(Object.values(v).every(s=>s==='unknown'));});
