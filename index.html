@@ -136,7 +136,7 @@
       <div class="eyebrow">บ้านไฮตาก · ภูเรือ · จังหวัดเลย</div>
       <h1 id="dailyHeroTitle">ตื่นเหนือทะเลหมอก<br>พักใกล้ธรรมชาติ</h1>
       <p class="lead" id="dailyHeroDescription">บ้านพักส่วนตัวบนขุนเขา ชมหมอกยามเช้า สูดอากาศเย็นสบาย และเริ่มวันใหม่ด้วยอาหารเช้าแสนอบอุ่น</p>
-      <div class="hero-actions"><a class="btn primary" href="booking.html">เช็กห้องว่างและจอง</a><a class="btn light" href="#rooms">ชมบ้านพัก</a></div>
+      <div class="hero-actions"><a class="btn primary" href="booking.html">ดูปฏิทินห้องว่าง</a><a class="btn light" href="#rooms">ชมบ้านพัก</a></div>
       <div class="trust-chips" aria-label="สิ่งอำนวยความสะดวกเด่น"><span class="chip">✓ อาหารเช้า</span><span class="chip">✓ Wi‑Fi</span><span class="chip">✓ ที่จอดรถ</span><span class="chip">✓ จองตรงกับที่พัก</span></div>
     </div></div>
   </header>
@@ -265,9 +265,10 @@
     </div></section>
 
     <section class="section contact" id="contact"><div class="wrap contact-box"><div><div class="eyebrow">ติดต่อและจองตรง</div><h2>พร้อมต้อนรับคุณที่ภูเรือ</h2><p class="contact-address" id="contactAddress">110 หมู่ 2 บ้านไฮตาก ต.ลาดค่าง อ.ภูเรือ จ.เลย 42160</p></div><div class="contact-actions"><a class="btn light" id="phoneLink" href="tel:+66858322960">โทร 085-832-2960 / 081-368-9478</a><a class="btn primary js-messenger" href="https://www.facebook.com/Hitakland/" target="_blank" rel="noopener noreferrer">ทัก Messenger</a></div></div></section>
-  </main>
+  <section class="section" id="availability"><div class="wrap"><div class="eyebrow">ROOM AVAILABILITY</div><h2>ปฏิทินห้องว่าง</h2><p>ตรวจสอบสถานะเบื้องต้นจากระบบ Booking แล้วติดต่อที่พักโดยตรงเพื่อยืนยันการเข้าพัก ไม่มีระบบจองหรือชำระเงินออนไลน์</p><iframe title="ปฏิทินห้องว่าง มองดูเลยโฮมสเตย์" src="booking.html?embed=calendar" loading="lazy" style="display:block;width:100%;height:520px;border:1px solid #e4dcc9;border-radius:12px;background:#f6f1e6"></iframe><p><a class="btn primary" href="booking.html">เปิดปฏิทินและแกลอรี</a> <a class="btn light" href="https://m.me/Hitakland" target="_blank" rel="noopener noreferrer">ติดต่อที่พัก</a></p></div></section>
+</main>
 
-  <footer><div class="wrap foot"><span>© <span id="year"></span> มองดูเลยโฮมสเตย์</span><span><a href="booking.html">จองห้องพัก</a> · <a href="#faq">นโยบายและคำถาม</a></span></div></footer>
+  <footer><div class="wrap foot"><span>© <span id="year"></span> มองดูเลยโฮมสเตย์</span><span><a href="booking.html">ดูปฏิทินห้องว่าง</a> · <a href="#faq">นโยบายและคำถาม</a></span></div></footer>
 
   <div class="mobile-booking" aria-label="แถบจองห้องพัก"><div class="mobile-price"><small>ราคาเริ่มต้น</small><strong id="mobilePrice">ดูราคาห้องพัก</strong></div><a class="btn primary" href="booking.html">เช็กวันว่าง</a></div>
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="แกลเลอรีรูปห้องพัก" aria-hidden="true"><button class="lb-close" aria-label="ปิดแกลเลอรี">×</button><button class="lb-prev" aria-label="รูปก่อนหน้า">‹</button><img id="lightboxImage" alt=""><button class="lb-next" aria-label="รูปถัดไป">›</button><div class="lb-caption" id="lightboxCaption"></div></div>
@@ -325,7 +326,7 @@
       if(images.length>1){const thumbs=make('div','room-thumbs');thumbs.setAttribute('aria-label',`ภาพย่อ ${roomName}`);images.slice(0,4).forEach((src,index)=>{const thumb=make('button',`room-thumb${index===0?' active':''}`);thumb.type='button';thumb.setAttribute('aria-label',`เปิดรูปที่ ${index+1} ของ ${roomName}`);thumb.append(imageWithFallback(src,''));if(index===3&&images.length>4)thumb.append(make('span','room-thumb-more',`+${images.length-4}`));thumb.addEventListener('click',()=>openGallery(images,roomName,index));thumbs.append(thumb)});galleryWrap.append(thumbs)}
       const body=make('div','room-body');const top=make('div','room-top');const title=make('h3','',room.name||'ห้องพัก');const price=make('div','price',money(room.price));price.append(make('small','',room.price?'ต่อคืน':'ติดต่อที่พัก'));top.append(title,price);body.append(top);
       if(room.detail)body.append(make('p','room-detail',room.detail));const amenities=make('ul','amenities');(Array.isArray(room.amenities)?room.amenities:[]).slice(0,8).forEach(item=>amenities.append(make('li','',AMENITY_LABELS[item]||String(item))));if(room.capacity)amenities.prepend(make('li','',`พักได้ ${room.capacity} คน`));if(amenities.children.length)body.append(amenities);
-      const actions=make('div','room-actions');const detailBtn=make('button','btn ghost',images.length>1?`ดู Gallery (${images.length})`:'ดูรูปห้อง');detailBtn.type='button';detailBtn.addEventListener('click',()=>openGallery(images,roomName,0));const check=make('a','btn outline','เช็กวันว่าง');check.href=bookingUrl(room.id);const book=make('a','btn primary','จองบ้านนี้');book.href=bookingUrl(room.id);actions.append(detailBtn,check,book);body.append(actions);card.append(galleryWrap,body);return card;
+      const actions=make('div','room-actions');const detailBtn=make('button','btn ghost',images.length>1?`ดู Gallery (${images.length})`:'ดูรูปห้อง');detailBtn.type='button';detailBtn.addEventListener('click',()=>openGallery(images,roomName,0));const check=make('a','btn outline','เช็กวันว่าง');check.href=bookingUrl(room.id);const book=make('a','btn primary','ติดต่อที่พัก');book.href='https://m.me/Hitakland';book.target='_blank';book.rel='noopener noreferrer';actions.append(detailBtn,check,book);body.append(actions);card.append(galleryWrap,body);return card;
     }
 
     function renderRooms(rooms){els.grid.replaceChildren();rooms.forEach(room=>els.grid.append(renderRoom(room)));els.grid.setAttribute('aria-busy','false');els.count.textContent=String(rooms.length);const prices=rooms.map(r=>Number(r.price)).filter(n=>Number.isFinite(n)&&n>0);if(prices.length)els.mobilePrice.textContent=`${money(Math.min(...prices))} / คืน`;observeReveals()}
@@ -375,11 +376,12 @@
       try{
         const app=initializeApp(firebaseConfig);const db=getFirestore(app);
         loadReviews(app);
-        const [roomSnap,settingsSnap]=await Promise.all([getDocs(query(collection(db,'rooms'),where('active','==',true))),getDoc(doc(db,'settings','app'))]);
+        const [catalog,settingsSnap]=await Promise.all([httpsCallable(getFunctions(app,'asia-southeast1'),'getPublicRoomCalendar',{timeout:20000})({}),getDoc(doc(db,'settings','app')).catch(()=>null)]);
+        if(!Array.isArray(catalog.data?.rooms))throw new Error('Invalid public catalog');
         const sortValue=value=>Number.isFinite(Number(value))?Number(value):999;
-        const rooms=roomSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>sortValue(a.sortOrder)-sortValue(b.sortOrder)||String(a.name||'').localeCompare(String(b.name||''),'th'));
+        const rooms=catalog.data.rooms.filter(r=>r.active===true).sort((a,b)=>sortValue(a.sortOrder)-sortValue(b.sortOrder)||String(a.name||'').localeCompare(String(b.name||''),'th'));
         rooms.length?renderRooms(rooms):renderState('ยังไม่มีห้องที่เปิดให้จอง','กรุณาติดต่อที่พักเพื่อสอบถามวันว่าง');els.count.textContent=String(rooms.length);
-        if(settingsSnap.exists())applySettings(settingsSnap.data());
+        if(settingsSnap?.exists())applySettings(settingsSnap.data());
       }catch(error){console.error('Unable to load public lodging data:',error);renderState('โหลดข้อมูลห้องพักไม่สำเร็จ','กรุณาลองใหม่ภายหลัง หรือติดต่อที่พักโดยตรง');els.count.textContent='—'}
     }
 
@@ -434,7 +436,7 @@
 #mdlpromo-modal .mdlpromo-close:hover{background:rgba(255,255,255,.3)}
 </style>
 
-<div id="mdlpromo-overlay" aria-hidden="true">
+<div id="mdlpromo-overlay" style="display:none!important" aria-hidden="true">
   <div id="mdlpromo-modal" role="dialog" aria-modal="true" aria-labelledby="mdlpromo-title">
     <button class="mdlpromo-close" onclick="mdlpromoHide()" aria-label="ปิด">✕</button>
     <div class="mdlpromo-header">

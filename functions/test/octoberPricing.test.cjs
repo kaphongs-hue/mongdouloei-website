@@ -1,13 +1,13 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const {quoteStay} = require('../lib/promotionPricing.js');
 const {octoberNightRate, octoberExtraGuestTotal, OCTOBER_ROOM_IDS} = require('../lib/octoberPricing.js');
 const regular = OCTOBER_ROOM_IDS[0], special = OCTOBER_ROOM_IDS[1];
 const next = date => new Date(new Date(date + 'T00:00:00Z').getTime() + 86400000).toISOString().slice(0,10);
-const html = fs.readFileSync(require('node:path').join(__dirname, '../../booking.html'), 'utf8');
-const quoteSource = html.slice(html.indexOf('  const nextDateStr ='), html.indexOf('  const money ='));
+// Preserve the historical browser pricing contract as a test-only fixture.
+// The public page no longer has a booking or quote form.
+const {quoteSource, bookingWindowSource} = require('./fixtures/legacyBookingPricing.json');
 const context = {octoberNightRate, octoberExtraGuestTotal, activePromotions: []};
 vm.createContext(context);
 vm.runInContext(quoteSource + '\nglobalThis.quote = stayQuote;', context);
@@ -54,7 +54,7 @@ test('Extra guests, mixed-month stays and deposit totals', () => {
   const end=quoteStay([],regular,1500,'per_room','2026-10-31','2026-11-02',3);
   assert.equal(end.roomTotal,3290);assert.equal(end.extraGuestTotal,400);
 });
-test('Browser and server totals agree for all six houses, every October night and guest counts', () => {
+test('Legacy browser pricing fixture and server totals agree for all six houses, every October night and guest counts', () => {
   for (const id of OCTOBER_ROOM_IDS) for(let date='2026-10-01';date<='2026-10-31';date=next(date)) for(const guests of [1,2,3,5]) {
     const room={id,price:1500};const end=next(next(date));
     const browser=context.quote(room,date,end,guests);
@@ -64,8 +64,8 @@ test('Browser and server totals agree for all six houses, every October night an
     assert.ok(Number.isFinite(browser.lowestNightlyPrice));
   }
 });
-test('Booking window includes October 31 checkout on November 1, in Bangkok time',()=>{
- const code=html.slice(html.indexOf('  const todayStr = new Intl.DateTimeFormat'),html.indexOf('  // ---------------- ส่งคำขอจอง'));
+test('Legacy booking window includes October 31 checkout on November 1, in Bangkok time',()=>{
+ const code=bookingWindowSource;
  for(const [instant,min,max,out] of [['2026-09-15T12:00:00Z','2026-09-15','2026-10-31','2026-11-01'],['2026-09-30T18:00:00Z','2026-10-01','2026-10-31','2026-11-01'],['2026-10-31T12:00:00Z','2026-10-31','2026-10-31','2026-11-01'],['2026-11-15T12:00:00Z','2026-11-15','2026-11-30','2026-12-01']]) {
  const els={checkIn:{},checkOut:{},bookingWindowEnd:{}};class Clock extends Date {constructor(...args){super(...(args.length?args:[instant]));}}
  vm.runInNewContext(code,{Date:Clock,Intl,document:{getElementById:id=>els[id]},formatThaiDate:x=>x,nextDateStr:next});

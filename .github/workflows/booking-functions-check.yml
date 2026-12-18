@@ -36,3 +36,33 @@ jobs:
           cache-dependency-path: functions/package-lock.json
       - run: npm ci --prefix functions
       - run: npm test
+
+  release-diagnostics:
+    name: Release diagnostics (read-only)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check public DNS and hosting response
+        run: |
+          node --input-type=module <<'NODE'
+          import {resolve4,resolve6,resolveCname} from 'node:dns/promises';
+          const hosts=['xn--72c0azbgo9b4eqc.com','kaphongs-hue.github.io','booking-f90a4.web.app'];
+          for(const host of hosts){
+            const row={host};
+            for(const [key,fn] of [['A',resolve4],['AAAA',resolve6],['CNAME',resolveCname]]){
+              try{row[key]=await fn(host)}catch(e){row[key]=e.code||'unavailable'}
+            }
+            console.log(JSON.stringify(row));
+          }
+          try{
+            const r=await fetch('https://xn--72c0azbgo9b4eqc.com/',{method:'HEAD',redirect:'follow',signal:AbortSignal.timeout(10000)});
+            console.log(JSON.stringify({status:r.status,finalUrl:r.url,server:r.headers.get('server'),githubRequestIdPresent:r.headers.has('x-github-request-id')}));
+          }catch(e){console.log('Website HEAD unavailable:',e.name)}
+          console.log('DNS and response headers are clues, not confirmation of publishing permissions or source branch.');
+          NODE
+      - name: Audit production dependencies (high and critical release gate)
+        run: npm audit --prefix functions --omit=dev --audit-level=high
