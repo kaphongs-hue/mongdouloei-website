@@ -71,6 +71,11 @@ function validate(data: Input): void {
 export const createPublicBooking = onCall(
   {region: "asia-southeast1", maxInstances: 10},
   async (request) => {
+    // V2: The owner has disabled online booking. Retain the old implementation for rollback.
+    const publicOnlineBookingEnabled = false;
+    if (!publicOnlineBookingEnabled) {
+      throw new HttpsError("failed-precondition", "ปิดการจองออนไลน์ กรุณาติดต่อที่พักโดยตรง");
+    }
     const data = request.data as Input;
     validate(data);
 

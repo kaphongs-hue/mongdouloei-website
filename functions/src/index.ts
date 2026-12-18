@@ -8,3 +8,4 @@ export { createPublicBooking } from "./createPublicBooking";
 export { checkRoomAvailability } from "./checkRoomAvailability";
 export { getPublicReviews } from "./getPublicReviews";
 export { expireReservations } from "./expireReservations";
+export { getPublicRoomCalendar } from "./getPublicRoomCalendar";

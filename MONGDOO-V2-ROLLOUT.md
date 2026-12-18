@@ -1,0 +1,11 @@
+# MONGDOO website V2 — read-only calendar
+
+Draft only. Do not merge or deploy until the checks below are complete.
+
+- Existing homepage gallery uses the new callable and embeds the read-only calendar. The replacement booking.html has no booking or payment form, and retains the old URL.
+- getPublicRoomCalendar returns an allowlisted catalog and statuses, not raw booking documents. It never writes to Firestore. The public booking callable is explicitly disabled in this proposed branch; the prior code remains for rollback.
+- Confirm no staff application or other authorized integration depends on createPublicBooking before deploying that change. Keep payments/webhooks and staff APIs unchanged, including existing reservations.
+- Check the deployed Firebase project against the actual website hosting and verify active room records, all intended public photos/descriptions, date formats, booking statuses, and any pendingBookings/bookingLocks or other calendar sources. The algorithm follows the existing bookings collection; waiting bookings stay blocked until cancelled. No source or status should be silently assumed.
+- Run npm ci --prefix functions and npm test. Test the new callable on a staging project or the emulator using test fixtures, including missing data, read-only behavior and absence of customer/payment fields. Compare actual availability with the staff calendar before rollout. A limit of 5000 non-cancelled booking records fails closed; the per-instance 30-second cache and maxInstances are not a rate limit. Review billing and traffic controls before public rollout.
+- Confirm hosting configuration separately: firebase.json in this repository describes functions, not the production hosting target. Back up current website and release. Deploy only getPublicRoomCalendar after staging verification; test catalog and calendar; publish frontend and disable createPublicBooking only after the staff-dependency check. Verify public booking requests are rejected, staff booking continues, and payment processing for existing reservations remains intact.
+- Rollback: revert the relevant branch changes and redeploy only verified previous functions/website files. Never change Firestore rules to allow public booking reads.
