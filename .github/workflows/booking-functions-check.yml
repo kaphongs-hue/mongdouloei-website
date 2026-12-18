@@ -66,3 +66,41 @@ jobs:
           NODE
       - name: Audit production dependencies (high and critical release gate)
         run: npm audit --prefix functions --omit=dev --audit-level=high
+
+  dependency-repair-candidate:
+    name: Dependency repair candidate (no deployment)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Generate compatible lockfile repair
+        run: |
+          cp functions/package-lock.json /tmp/original-lock.json
+          cp functions/package.json /tmp/original-package.json
+          npm audit fix --prefix functions --package-lock-only --ignore-scripts --no-force --audit-level=high || echo 'Candidate audit fix returned nonzero; verify separately below'
+          cmp /tmp/original-package.json functions/package.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          const before=JSON.parse(fs.readFileSync('/tmp/original-lock.json','utf8'));
+          const after=JSON.parse(fs.readFileSync('functions/package-lock.json','utf8'));
+          const {packages:bp,...bm}=before, {packages:ap,...am}=after;
+          if(JSON.stringify(bm)!==JSON.stringify(am)) throw Error('Unexpected lockfile metadata change');
+          const keys=[...new Set([...Object.keys(bp),...Object.keys(ap)])].sort();
+          const changes=keys.filter(k=>JSON.stringify(bp[k])!==JSON.stringify(ap[k]));
+          console.log('LOCK_PATCH_COUNT '+changes.length);
+          for(const k of changes)console.log('LOCK_PATCH_ENTRY '+JSON.stringify([k,ap[k]??null]));
+          const normalized=JSON.stringify({...am,packages:Object.fromEntries(Object.entries(ap).sort(([a],[b])=>a<b?-1:a>b?1:0))});
+          console.log('LOCK_PATCH_SHA256 '+crypto.createHash('sha256').update(normalized).digest('hex'));
+          NODE
+      - name: Install and test proposed lockfile
+        run: |
+          npm ci --prefix functions
+          npm test
+      - name: Audit repaired production dependencies
+        run: npm audit --prefix functions --omit=dev --audit-level=high

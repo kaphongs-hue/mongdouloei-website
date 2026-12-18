@@ -28,3 +28,9 @@ Draft only. Do not merge or deploy until the checks below are complete.
 - GitHub Actions run 50230901260, commit 6abd208: all 31 tests passed (including five mocked callable integration checks). This is not a live Firebase test.
 - Added a separate read-only release diagnostics job to retrieve public DNS/HTTP hosting clues and audit production dependencies. High/critical audit findings must be addressed before release. No automatic dependency upgrades, secrets, or deployment commands are added.
 - Firebase preflight still requires the owner's authenticated shell or a supported Firebase connection; neither CI nor a successful mock test proves production data parity.
+
+## Hosting and audit result (run 50235435619)
+
+- All 31 tests passed. Public DNS A records for the custom domain match GitHub Pages addresses and the HTTP server responded GitHub.com, while Firebase Hosting resolves elsewhere. This confirms strong evidence for GitHub Pages; verify Settings > Pages source branch before publishing.
+- The audit gate correctly failed with 2 critical and 2 high findings (proxy-addr, websocket-driver, @grpc/grpc-js, body-parser). Moderate findings also remain. A separate CI job now generates and tests an npm lockfile repair within existing dependency ranges, without force, without modifying package.json, and without any deploy. Its candidate must be reviewed and committed before the release gate can pass.
+- Firebase Admin major upgrades are not automatically applied. Production preflight and staff-calendar verification remain required.
