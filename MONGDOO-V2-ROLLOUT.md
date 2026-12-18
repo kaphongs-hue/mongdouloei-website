@@ -17,3 +17,9 @@ Draft only. Do not merge or deploy until the checks below are complete.
 - bookingLocks and pendingBookings exist; their exact semantics are not confirmed. As a temporary safeguard the new callable checks whether either collection has documents (no field values returned). When present, it reports otherwise-available cells as unknown and preserves confirmed unavailable nights. This is intentionally conservative and not a final replacement for staff calendar parity.
 - The custom domain was not listed in the booking-f90a4 Firebase Hosting site. CNAME in the repository suggests a separate static hosting configuration; verify actual publishing source before changing main.
 - Read-only preflight: in an authorized shell, checkout this branch, run `npm ci --prefix functions`, ensure application-default credentials for the project are available, then run `node scripts/preflight-public-calendar.mjs`. Review only the redacted schema/count report. This is not deployment and makes no database writes. Do not share credentials.
+
+## V2.1 verification
+
+- GitHub Actions run 50230298151: 26/26 tests passed, TypeScript compilation succeeded. Dependency audit warnings remain unresolved.
+- Added mocked end-to-end callable checks (no production credentials or customer data), and independent gallery fallback when the monthly availability read fails. These are not Firebase emulator or live-project tests.
+- Next required step: run the read-only preflight from an authorized Google Cloud Shell with this branch checked out. Do not use a blanket Firebase deploy. Production publication remains blocked until hosting, staff app dependencies, calendar parity, and dependency advisories have been reviewed.
