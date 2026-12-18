@@ -23,7 +23,8 @@ test('homepage uses public calendar catalog instead of reading private rooms dir
 });
 test('read-only callable does not contain Firestore mutation operations or return raw booking records',()=>{
  const ts=source('functions/src/getPublicRoomCalendar.ts');
- assert.doesNotMatch(ts,/\.(?:batch|runTransaction|set|update|delete|create|add)\s*\(/);
+ assert.doesNotMatch(ts,/\.(?:batch|set|update|delete|create|add)\s*\(/);
+ assert.match(ts,/\{readOnly:true\}/);
  assert.match(ts,/select\('roomName','checkIn','checkOut','guests','status'\)/);
  assert.match(ts,/return \{month:month\?\?null,rooms,availability,updatedAt:/);
 });

@@ -1,7 +1,7 @@
 import {onCall,HttpsError} from 'firebase-functions/v2/https';
 import {getApps,initializeApp} from 'firebase-admin/app';
 import {getFirestore} from 'firebase-admin/firestore';
-import {computeAvailability,monthDays,Booking} from './publicCalendarLogic';
+import {computeAvailability,monthDays,Booking,Lock,reconcileReservations} from './publicCalendarLogic';
 if(!getApps().length)initializeApp();
 const db=getFirestore();
 const excluded=['thoe-01.jpg','thoe-02.jpg','thoe-06.jpg','thoe-08.jpg'];
@@ -14,21 +14,22 @@ function publicImage(v:unknown):string {
 }
 // Share a bounded, read-only snapshot between requests on this instance for 30 seconds.
 // maxInstances and caching are not hard quotas; verify billing/read volume before rollout.
-let bookingCache:{bookings:Booking[];at:number;hasUnverifiedReservations:boolean}|undefined;
-let pending:Promise<{bookings:Booking[];at:number;hasUnverifiedReservations:boolean}>|undefined;
+type Snapshot={bookings:Booking[];pendingBookings:Booking[];locks:Lock[];at:number};
+let bookingCache:Snapshot|undefined;
+let pending:Promise<Snapshot>|undefined;
 async function bookingSnapshot(){
   if(bookingCache&&Date.now()-bookingCache.at<30000)return bookingCache;
   if(!pending)pending=(async()=>{
-    // Include records with missing status, rather than silently omitting them.
-    // Presence-only probes do not retrieve lock or pending booking fields.
-    const [snap,locks,pendingBookings]=await Promise.all([
-      db.collection('bookings').select('roomName','checkIn','checkOut','guests','status').limit(5001).get(),
-      db.collection('bookingLocks').select().limit(1).get(),
-      db.collection('pendingBookings').select().limit(1).get(),
-    ]);
-    if(snap.size>5000)throw new HttpsError('resource-exhausted','ข้อมูลการจองเกินขอบเขต กรุณาติดต่อที่พัก');
-    const bookings:Booking[]=snap.docs.map(doc=>{const b=doc.data();return {roomName:b.roomName,checkIn:b.checkIn,checkOut:b.checkOut,guests:b.guests,status:b.status};});
-    return bookingCache={bookings,at:Date.now(),hasUnverifiedReservations:!locks.empty||!pendingBookings.empty};
+    // Project only availability fields; read reservation sources consistently.
+    const [snap,locks,pendingBookings]=await db.runTransaction(async tx=>Promise.all([
+      tx.get(db.collection('bookings').select('roomName','checkIn','checkOut','guests','status').limit(5001)),
+      tx.get(db.collection('bookingLocks').select('bookingId').limit(1001)),
+      tx.get(db.collection('pendingBookings').select('roomId','roomName','checkIn','checkOut','guests','status','bookingId','confirmed').limit(1001)),
+    ]),{readOnly:true});
+    if(snap.size>5000||locks.size>1000||pendingBookings.size>1000)throw new HttpsError('resource-exhausted','ข้อมูลการจองเกินขอบเขต กรุณาติดต่อที่พัก');
+    const bookings:Booking[]=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+    const pendingRows:Booking[]=pendingBookings.docs.map(doc=>doc.data());
+    return bookingCache={bookings,pendingBookings:pendingRows,locks:locks.docs.map(doc=>({bookingId:doc.data().bookingId})),at:Date.now()};
   })().finally(()=>{pending=undefined;});
   return pending;
 }
@@ -55,8 +56,9 @@ export const getPublicRoomCalendar=onCall({region:'asia-southeast1',maxInstances
     const snapshot=await bookingSnapshot();
     // A waiting booking remains occupied until cancelled by existing staff/expiry logic.
     // No writes, transactions, expiry or audit-log changes happen in this endpoint.
-    availabilityLimited=snapshot.hasUnverifiedReservations;
-    availability=computeAvailability(rooms,snapshot.bookings,days,today,availabilityLimited);
+    const resolved=reconcileReservations(rooms,snapshot.bookings,snapshot.pendingBookings,snapshot.locks,days,today);
+    availabilityLimited=resolved.hasUnverifiedReservations;
+    availability=computeAvailability(rooms,resolved.bookings,days,today,availabilityLimited);
     updatedAt=snapshot.at;
   }
   return {month:month??null,rooms,availability,updatedAt:new Date(updatedAt).toISOString(),availabilityLimited};

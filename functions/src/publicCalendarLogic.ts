@@ -1,5 +1,6 @@
 export type Room = {id:string;name:string;capacity:number;pricingMode?:string};
-export type Booking = {roomName?:unknown;checkIn?:unknown;checkOut?:unknown;guests?:unknown;status?:unknown};
+export type Booking = {id?:string;roomName?:unknown;roomId?:unknown;checkIn?:unknown;checkOut?:unknown;guests?:unknown;status?:unknown;bookingId?:unknown;confirmed?:unknown;expiresAt?:unknown};
+export type Lock = {bookingId?:unknown};
 export const dayKey = (d:Date) => d.toISOString().slice(0,10);
 export function monthDays(month:string):string[] {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Invalid month');
@@ -34,4 +35,35 @@ export function computeAvailability(rooms:Room[],bookings:Booking[],days:string[
     if(hasUnverifiedReservations){for(const d of days){if(values[d]==='available')values[d]='unknown';}}
   }
   return result;
+}
+
+// Read-only reconciliation of the observed Firebase schema.
+export function reconcileReservations(rooms:Room[], bookings:Booking[], pending:Booking[], locks:Lock[], days:string[], today:string){
+ const byId=new Map(bookings.filter(b=>b.id).map(b=>[b.id,b]));
+ const result:Booking[]=[];
+ let unresolvedLocks=0,unmapped=0,linkedPending=0,blockingPending=0;
+ const first=days[0]&&days[0]>today?days[0]:today,last=days[days.length-1];
+ const relevant=(b:Booking)=>{
+  const start=dateOnly(b.checkIn),end=dateOnly(b.checkOut);
+  return !start||!end||start>=end||(!last||start<=last&&end>first);
+ };
+ const add=(b:Booking)=>{
+  if(b.status==='ยกเลิกแล้ว'||!relevant(b))return;
+  const byName=rooms.filter(r=>r.name===b.roomName);
+  const byRoomId=typeof b.roomId==='string'&&b.roomId?rooms.find(r=>r.id===b.roomId):undefined;
+  if(byRoomId&&byName.length===0&&!b.roomName){result.push({...b,roomName:byRoomId.name});return;}
+  if(byName.length!==1||(typeof b.roomId==='string'&&b.roomId&&byName[0]?.id!==b.roomId)){unmapped++;return;}
+  result.push(b);
+ };
+ bookings.forEach(add);
+ // A lock linked to an existing booking is not a second dated reservation.
+ for(const lock of locks){if(typeof lock.bookingId!=='string'||!byId.has(lock.bookingId))unresolvedLocks++;}
+ for(const p of pending){
+  if(p.status==='ยกเลิกแล้ว'||!relevant(p))continue;
+  const linked=typeof p.bookingId==='string'?byId.get(p.bookingId):undefined;
+  if(linked&&linked.status!=='ยกเลิกแล้ว'&&linked.roomName===p.roomName&&dateOnly(linked.checkIn)===dateOnly(p.checkIn)&&dateOnly(linked.checkOut)===dateOnly(p.checkOut)&&linked.guests===p.guests&&(!p.roomId||rooms.some(r=>r.id===p.roomId&&r.name===linked.roomName))){linkedPending++;continue;}
+  // Keep future holds blocked until the legacy pending expiry contract is verified.
+  blockingPending++;add(p);
+ }
+ return {bookings:result,hasUnverifiedReservations:unresolvedLocks>0||unmapped>0,diagnostics:{unresolvedLocks,unmapped,linkedPending,blockingPending}};
 }
